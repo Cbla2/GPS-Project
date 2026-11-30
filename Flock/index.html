@@ -120,6 +120,57 @@
         navigator.geolocation.watchPosition(showUser, locationError);
        }
 
+// Button to recenter the map on the user's location
+const recenterControl = L.control({ position: "topleft" });
+
+recenterControl.onAdd = function () {
+    const container = L.DomUtil.create("div", "leaflet-bar");
+    const button = L.DomUtil.create("button", "", container);
+
+    button.type = "button";
+    button.textContent = "◎";
+    button.title = "Recenter to my location";
+    button.setAttribute("aria-label", "Recenter to my location");
+
+    button.style.cssText =
+        "width:32px;height:32px;background:white;" +
+        "color:black;border:none;cursor:pointer;" +
+        "font-size:24px;padding:0;";
+
+    L.DomEvent.disableClickPropagation(container);
+
+    button.addEventListener("click", function () {
+        if (userIcon) {
+            map.setView(userIcon.getLatLng(), 14);
+            return;
+        }
+        if (!navigator.geolocation) {
+            alert("Location is not supported.");
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            function (position) {
+                showUser(position);
+
+                map.setView([
+                    position.coords.latitude,
+                    position.coords.longitude
+                ], 14);
+            },
+            function () {
+                alert("Unable to find your location. Please check location permissions.");
+            },
+            { timeout: 10000 }
+        );
+    });
+
+    return container;
+};
+
+recenterControl.addTo(map);
+
+
 </script>
 	
     <section class="recents">
