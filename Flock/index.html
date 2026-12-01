@@ -242,24 +242,55 @@ recenterControl.addTo(map);
                 <option value="George Mason University"></option>
             </datalist>
         </form>
-            <p style="font-size:20px">Recent Trips
+            <p style = "font-size:20px">Recent Trips
             <hr>
-            <a href="./route-menu.html"> 
-                <button>
-                    <p style="font-size:30px;margin-bottom: 0"><b>Walmart Supercenter</b>
-                    <p style="font-size:30px;margin-top: 0">13059 Fair Lakes Pkwy, Fairfax, VA 22033
-                </button>
-                <button>
-                    <p style="font-size:30px;margin-bottom: 0"><b>Washington Monument</b>
-                    <p style="font-size:30px;margin-top: 0">2 15th St NW, Washington, DC, 20023
-                </button>
-                <button>
-                    <p style="font-size:30px;margin-bottom: 0"><b>Home</b>
-                    <p style="font-size:30px;margin-top: 0">742 Evergreen Terrace, Nowhere, OK 73038
-                </button>
-            </a>
+            <div id = "recent-trips">Loading...</div>
             <hr>
     </section>
+
+    <script>
+        function showTrips(trips) {
+            const box = document.getElementById("recent-trips");
+            box.innerHTML = ""; //get rid of "Loading..."
+
+            if (trips.length === 0) {
+                box.textContent = "No recent trips yet!";
+                return;
+            }
+            
+            trips.forEach(trip => {
+                const link = document.createElement("a");
+                link.href = "./route-menu.html";
+                
+                const button = document.createElement("button");
+                const text = document.createElement("p");
+                text.style.fontSize = "30px";
+                text.textContent = trip.destination;
+                
+                button.appendChild(text);
+                link.appendChild(button);
+                box.appendChild(link);
+            });
+        }
+
+        fetch("/api/trips/recent")
+            .then(response => response.json())
+            .then(showTrips)
+            .catch(() => { document.getElementById("recent-trips").textContent = "Couldn't load recent trips"; });
+
+        //save trip when destination submitted
+        document.querySelector(".recents form").addEventListener("submit", event => {
+            event.preventDefault();
+            const destination = document.querySelector(".main-search").value;
+            
+            fetch("/api/trips", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ destination: destination })
+            })
+                .finally(() => { window.location.href = "./route-menu.html"; });
+        });
+    </script>
 
 </body>
 </html>
