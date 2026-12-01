@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Flocker - Map</title>
-    <link rel="stylesheet" href="./style.css">
+    <link rel = "stylesheet" href="./style.css">
     <link rel="stylesheet" href="./map.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -27,6 +27,22 @@
         <p class="cam-count" id="camera-count" style="top: auto; bottom: 16px; z-index:1000;">Loading...</p>
     </main>
 
+    <section class="nearby-cameras">
+        <h2>Nearby Cameras</h2>
+        <input id="camera-search" type="search" placeholder="Search operator or manufacturer">
+        <select id="radius">
+            <option value="1">1 mile</option>
+            <option value="5" selected>5 miles</option>
+            <option value="10">10 miles</option>
+        </select>
+        <select id="operator">
+            <option value="all">All operators</option>
+            <option value="known">Known</option>
+            <option value="unknown">Unknown</option>
+        </select>
+        <div id="nearby-list">Waiting for location...</div>
+    </section>
+
     <script>
         const map = L.map("map").setView([38.95, -77.40], 13);
 
@@ -47,11 +63,14 @@
             ])
         }
 
+
+
+
         function showCameras(data) {
             cameraLayer.clearLayers();
             document.getElementById("camera-count").textContent = data.message;
 
-            data.cameras.forEach(camera => {
+             data.cameras.forEach(camera => {
                 L.circleMarker([camera.latitude, camera.longitude], {
                     radius: 7,
                     color: "#FFFFFF",
@@ -64,6 +83,7 @@
                     })
                     .addTo(cameraLayer);
             });
+
         }
 
         function loadCameras() {
@@ -76,7 +96,7 @@
             });
 
             fetch(`/api/cameras?${params}`)
-                .then(response => response.json())
+            .then(response => response.json())
                 .then(showCameras)
                 .catch(() => {
                     document.getElementById("camera-count").textContent = "Couldn't load cameras";
@@ -86,16 +106,15 @@
         map.on("moveend", loadCameras);
         loadCameras();
 
+
         let userLocation = null;
 
         async function loadNearbyCameras() {
             const list = document.getElementById("nearby-list");
-
             if (!userLocation) {
                 list.textContent = "Unable to access your location.";
                 return;
             }
-
             const params = new URLSearchParams({
                 latitude: userLocation[0],
                 longitude: userLocation[1],
@@ -103,159 +122,147 @@
                 radius: document.getElementById("radius").value,
                 operator: document.getElementById("operator").value
             });
-
             try {
                 const response = await fetch(`/api/cameras/nearby?${params}`);
-
-                if (!response.ok) {
-                    throw new Error("Request failed");
-                }
-
+                if (!response.ok) throw new Error("Request failed");
                 const data = await response.json();
                 list.replaceChildren();
-
                 if (data.cameras.length === 0) {
                     list.textContent = "No nearby cameras found.";
                     return;
                 }
-
                 data.cameras.forEach(camera => {
                     const item = document.createElement("p");
-
                     item.textContent =
                         `${camera.manufacturer || "Unknown manufacturer"} - ` +
                         `${camera.operator || "Unknown operator"} - ` +
                         `${camera.distance.toFixed(2)} miles`;
-
                     list.appendChild(item);
                 });
-
             } catch (error) {
                 list.textContent = "Unable to load nearby cameras.";
             }
         }
 
-        document.getElementById("camera-search")
-            .addEventListener("input", loadNearbyCameras);
+        document.getElementById("camera-search").addEventListener("input", loadNearbyCameras);
+        document.getElementById("radius").addEventListener("change", loadNearbyCameras);
+        document.getElementById("operator").addEventListener("change", loadNearbyCameras);
 
-        document.getElementById("radius")
-            .addEventListener("change", loadNearbyCameras);
+       let userIcon = null;
+      let firstFix = !showingRoute;
 
-        document.getElementById("operator")
-            .addEventListener("change", loadNearbyCameras);
+       function showUser(position) {
+        const latlng = [position.coords.latitude, position.coords.longitude];
+        userLocation = latlng;
+        loadNearbyCameras();
 
-        let userIcon = null;
-        let firstFix = !showingRoute;
 
-        function showUser(position) {
-            const latlng = [position.coords.latitude, position.coords.longitude];
-
-            if (!userIcon) {
-                userIcon = L.circleMarker(latlng, {
-                    radius: 8, color: "#FFFFFF", weight: 3, fillColor: "#1C64F2", fillOpacity: 1
-                }).addTo(map).bindTooltip("You are here");
-            } else {
-                userIcon.setLatLng(latlng);
-            }
-
-            if (firstFix) {
-                map.setView(latlng, 14);
-                firstFix = false;
-            }
+        if(!userIcon) {
+            userIcon = L.circleMarker(latlng, {
+                radius: 8, color: "#FFFFFF", weight: 3, fillColor: "#1C64F2", fillOpacity: 1
+            }).addTo(map).bindTooltip("You are here");
+        } else {
+            userIcon.setLatLng(latlng);
         }
 
-        function locationError(err) {
-            console.warn("Location unavailable:", err.message);
+        if(firstFix) {
+            map.setView(latlng, 14);
+            firstFix = false;
+        }
+       }
+
+       function locationError(err) {
+        console.warn("Location unavailable:", err.message);
+        userLocation = null;
+        document.getElementById("nearby-list").textContent = "Unable to access your location.";
+       }
+
+       if(navigator.geolocation) {
+        navigator.geolocation.watchPosition(showUser, locationError);
+       }
+
+// Button to recenter the map on the user's location
+const recenterControl = L.control({ position: "topleft" });
+
+recenterControl.onAdd = function () {
+    const container = L.DomUtil.create("div", "leaflet-bar");
+    const button = L.DomUtil.create("button", "", container);
+
+    button.type = "button";
+    button.textContent = "◎";
+    button.title = "Recenter to my location";
+    button.setAttribute("aria-label", "Recenter to my location");
+
+    button.style.cssText =
+        "width:32px;height:32px;background:white;" +
+        "color:black;border:none;cursor:pointer;" +
+        "font-size:24px;padding:0;";
+
+    L.DomEvent.disableClickPropagation(container);
+
+    button.addEventListener("click", function () {
+        if (userIcon) {
+            map.setView(userIcon.getLatLng(), 14);
+            return;
+        }
+        if (!navigator.geolocation) {
+            alert("Location is not supported.");
+            return;
         }
 
-        if (navigator.geolocation) {
-            navigator.geolocation.watchPosition(showUser, locationError);
-        }
+        navigator.geolocation.getCurrentPosition(
+            function (position) {
+                showUser(position);
 
-        // Button to recenter the map on the user's location
-        const recenterControl = L.control({ position: "topleft" });
+                map.setView([
+                    position.coords.latitude,
+                    position.coords.longitude
+                ], 14);
+            },
+            function () {
+                alert("Unable to find your location. Please check location permissions.");
+            },
+            { timeout: 10000 }
+        );
+    });
 
-        recenterControl.onAdd = function () {
-            const container = L.DomUtil.create("div", "leaflet-bar");
-            const button = L.DomUtil.create("button", "", container);
+    return container;
+};
 
-            button.type = "button";
-            button.textContent = "◎";
-            button.title = "Recenter to my location";
-            button.setAttribute("aria-label", "Recenter to my location");
+recenterControl.addTo(map);
 
-            button.style.cssText =
-                "width:32px;height:32px;background:white;" +
-                "color:black;border:none;cursor:pointer;" +
-                "font-size:24px;padding:0;";
 
-            L.DomEvent.disableClickPropagation(container);
-
-            button.addEventListener("click", function () {
-                if (userIcon) {
-                    map.setView(userIcon.getLatLng(), 14);
-                    return;
-                }
-
-                if (!navigator.geolocation) {
-                    alert("Location is not supported.");
-                    return;
-                }
-
-                navigator.geolocation.getCurrentPosition(
-                    function (position) {
-                        showUser(position);
-
-                        map.setView([
-                            position.coords.latitude,
-                            position.coords.longitude
-                        ], 14);
-                    },
-                    function () {
-                        alert("Unable to find your location. Please check location permissions.");
-                    },
-                    { timeout: 10000 }
-                );
-            });
-
-            return container;
-        };
-
-        recenterControl.addTo(map);
-    </script>
-
+</script>
+	
     <section class="recents">
-        <form action="./route-menu.html" method="get" style="display: flex; justify-content: center;">
+            <form action="./route-menu.html" method="get" style="display: flex; justify-content: center;">
             <label id="dest"></label>
-            <input id="dest" class="main-search" type="search" placeholder="Enter destination" list="dest-search">
+            <input id = "dest" class = "main-search" type = "search" placeholder = "Enter destination", list = "dest-search">
             <datalist id="dest-search">
                 <option value="George Mason University"></option>
             </datalist>
         </form>
-
-        <p style="font-size:20px">Recent Trips
-        <hr>
-
-        <a href="./route-menu.html">
-            <button>
-                <p style="font-size:30px;margin-bottom: 0"><b>Walmart Supercenter</b>
-                <p style="font-size:30px;margin-top: 0">13059 Fair Lakes Pkwy, Fairfax, VA 22033
-            </button>
-
-            <button>
-                <p style="font-size:30px;margin-bottom: 0"><b>Washington Monument</b>
-                <p style="font-size:30px;margin-top: 0">2 15th St NW, Washington, DC, 20023
-            </button>
-
-            <button>
-                <p style="font-size:30px;margin-bottom: 0"><b>Home</b>
-                <p style="font-size:30px;margin-top: 0">742 Evergreen Terrace, Nowhere, OK 73038
-            </button>
-        </a>
-
-        <hr>
+            <p style="font-size:20px">Recent Trips
+            <hr>
+            <a href="./route-menu.html"> 
+                <button>
+                    <p style="font-size:30px;margin-bottom: 0"><b>Walmart Supercenter</b>
+                    <p style="font-size:30px;margin-top: 0">13059 Fair Lakes Pkwy, Fairfax, VA 22033
+                </button>
+                <button>
+                    <p style="font-size:30px;margin-bottom: 0"><b>Washington Monument</b>
+                    <p style="font-size:30px;margin-top: 0">2 15th St NW, Washington, DC, 20023
+                </button>
+                <button>
+                    <p style="font-size:30px;margin-bottom: 0"><b>Home</b>
+                    <p style="font-size:30px;margin-top: 0">742 Evergreen Terrace, Nowhere, OK 73038
+                </button>
+            </a>
+            <hr>
     </section>
 
 </body>
 </html>
+
+
 
