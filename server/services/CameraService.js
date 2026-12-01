@@ -65,7 +65,66 @@ class CameraService {
     return { status: 200, count, cameras, message: `${count} cameras in view` };
   }
     
-        
+    getNearbyCameras(latitude, longitude, search = "", radius = 5, operator = "all") {
+
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    const miles = Number(radius);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+        !Number.isFinite(miles) || miles <= 0) {
+        return { error: "Invalid location or radius", status: 400 };
+    }
+
+    let cameras = this.cameraRepository.findAll();
+
+    // Search by operator or manufacturer
+    search = search.toLowerCase().trim();
+
+    cameras = cameras.filter(camera =>
+        (camera.operator || "").toLowerCase().includes(search) ||
+        (camera.manufacturer || "").toLowerCase().includes(search)
+    );
+
+    cameras = cameras.filter(camera => {
+    const name = (camera.operator || "").trim().toLowerCase();
+    const known = name !== "" &&
+                  name !== "unknown" &&
+                  name !== "unknown operator";
+
+    if (operator === "known") return known;
+    if (operator === "unknown") return !known;
+
+    return true;
+});
+
+    
+    cameras = cameras.map(camera => {
+        const toRad = value => value * Math.PI / 180;
+
+        const dLat = toRad(camera.latitude - lat);
+        const dLon = toRad(camera.longitude - lon);
+
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat)) *
+            Math.cos(toRad(camera.latitude)) *
+            Math.sin(dLon / 2) ** 2;
+
+        const distance = 3959 * 2 *
+            Math.asin(Math.sqrt(Math.min(1, a)));
+
+        return { ...camera, distance };
+    });
+
+
+    cameras = cameras.filter(camera => camera.distance <= miles);
+
+    return {
+        status: 200,
+        count: cameras.length,
+        cameras
+    };
+}    
         
     getCameraCounts(route) {
         const mapTotal  = this.cameraRepository.countAll();
