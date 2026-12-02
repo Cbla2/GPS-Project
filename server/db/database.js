@@ -49,7 +49,7 @@ db.exec(`
     east REAL NOT NULL,
     west REAL NOT NULL
     )
-`)
+`);
 
 const routeCount = db.prepare("SELECT COUNT(*) AS n FROM routes").get().n;
 
@@ -63,6 +63,26 @@ if (routeCount === 0) {
     insertRoute.run(3, "Route 50", 27, "Route 50", 38.90, 38.85, -77.30, -77.45);
 }
 
+//Destinations users can get routes to
+
+db.exec(`
+
+    CREATE TABLE IF NOT EXISTS destinations (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL
+    )
+`)
+
+const destinationCount = db.prepare("SELECT COUNT(*) AS n FROM destinations").get().n;
+
+if (destinationCount === 0) {
+    const insertDestination = db.prepare("INSERT INTO destinations (id, name, latitude, longitude) VALUES (?, ?, ?, ?)");
+    insertDestination.run(1, "George Mason University", 38.8304, -77.3083);
+    insertDestination.run(2, "Fair Oaks Mall", 38.8615, -77.3570);
+    insertDestination.run(3, "Dulles Airport", 38.9531, -77.4565);
+}
     module.exports = db;
     
 

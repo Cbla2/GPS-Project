@@ -12,6 +12,10 @@
         <h1>Available Routes</h1>
     </header>
 
+    <p style ="padding-left: 20px;">
+        <label for="destination">Destination:</label>
+        <select id="destination"></select>
+    </p>
     <p id="route-message"></p>
 
     <h2>Recommended Route</h2>
@@ -56,50 +60,83 @@
             document.getElementById("route-message").textContent = message;
         }
 
-        async function showRoutes() {
+        function showRouteCards(routes) {
+            const recommended = document.getElementById("recommended");
+            const more = document.getElementById("more");
+
+            recommended.innerHTML = "";
+            more.innerHTML = "";
+
+             routes.forEach(route => {
+                const card = `
+                    <a href="./index.html?north=${route.north}&south=${route.south}&east=${route.east}&west=${route.west}">
+                        <button>
+                            <h2>${route.name}</h2>
+                            <p>${route.minutes} minutes - ${route.miles} miles</p>
+                            <p>${route.cameraCount} Flock Cameras</p>
+                        </button>
+                    </a>
+                `;
+
+                if (route.recommended) {
+                    recommended.innerHTML += card;
+                } else {
+                    more.innerHTML += card;
+                }
+            });
+        }
+async function loadRoutes(latitude, longitude) {
+            const destinationId = document.getElementById("destination").value;
+            showError("Finding routes...");
+
             try {
-                const response = await fetch("/api/routes");
+                const response = await fetch(`/api/routes/fewest?fromLat=${latitude}&fromLon=${longitude}&destinationId=${destinationId}`);
+                const data = await response.json();
 
                 if (!response.ok) {
-                    throw new Error("Server not available");
+                    throw new Error(data.error);
                 }
 
-                const routes = await response.json();
-
-                if (!Array.isArray(routes)) {
-                    throw new Error("Invalid route data");
-                }
-
-                const recommended = document.getElementById("recommended");
-                const more = document.getElementById("more");
-
-                recommended.innerHTML = "";
-                more.innerHTML = "";
-
-                routes.forEach(route => {
-                    const card = `
-                            <a href="./index.html?north=${route.north}&south=${route.south}&east=${route.east}&west=${route.west}">
-                            <button>
-                                <h2>${route.name}</h2>
-                                <p>${route.minutes} minutes</p>
-                                <p>${route.cameraCount} Flock Cameras</p>
-                            </button>
-                        </a>
-                    `;
-
-                    if (route.recommended) {
-                        recommended.innerHTML += card;
-                    } else {
-                        more.innerHTML += card;
-                    }
-                });
+                showError(`Routes to ${data.destination}`);
+                showRouteCards(data.routes);
             }
             catch (error) {
-                showError("Could not load routes. Showing example routes instead.");
+                showError("Could not load routes: " + error.message);
             }
         }
 
-        showRoutes();
+
+        async function loadDestinations() {
+            const response = await fetch("/api/routes/destinations");
+            const destinations = await response.json();
+            const select = document.getElementById("destination");
+
+            destinations.forEach(destination => {
+                select.innerHTML += `<option value="${destination.id}">${destination.name}</option>`;
+            });
+        }
+        async function start() {
+            await loadDestinations();
+            navigator.geolocation.getCurrentPosition(
+                 position => {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+
+                    loadRoutes(latitude, longitude);
+
+                    document.getElementById("destination").addEventListener("change", () => {
+                        loadRoutes(latitude, longitude);
+                    });
+                },
+                () => {
+                    showError("Turn on location to find routes from where you are.");
+                }
+            );
+        }
+
+        start();
+        
+       
     </script>
 </body>
 </html>
