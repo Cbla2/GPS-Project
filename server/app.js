@@ -2,6 +2,7 @@ const express = require("express");
 const path = require("path");
 
 const db = require("./db/database");
+
 //Camera apps
 const CameraRepository = require("./repositories/CameraRepository");
 const CameraService = require("./services/CameraService");

@@ -76,8 +76,9 @@ class CameraService {
         return { error: "Invalid location or radius", status: 400 };
     }
 
-    let cameras = this.cameraRepository.findAll();
-
+    const latDelta = miles/69;
+    const lonDelta = miles / (69 * Math.cos(lat * Math.PI / 180));
+    let cameras = this.cameraRepository.findInArea(lat + latDelta, lat - latDelta, lon + lonDelta, lon - lonDelta, 5000);
     // Search by operator or manufacturer
     search = search.toLowerCase().trim();
 
@@ -119,9 +120,13 @@ class CameraService {
 
     cameras = cameras.filter(camera => camera.distance <= miles);
 
+    cameras.sort((a, b) => a.distance - b.distance);
+    const count = cameras.length;
+    cameras = cameras.slice(0, 50);
+
     return {
         status: 200,
-        count: cameras.length,
+        count,
         cameras
     };
 }    

@@ -11,7 +11,7 @@ findById(id) {
 
 findInArea(north, south, east, west, limit) {
     return this.db.prepare(`
-      SELECT id, latitude, longitude FROM cameras
+      SELECT id, latitude, longitude, operator, manufacturer, direction FROM cameras
       WHERE latitude BETWEEN ? AND ?
         AND longitude BETWEEN ? AND ?
       LIMIT ?
