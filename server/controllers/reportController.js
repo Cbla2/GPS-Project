@@ -3,7 +3,7 @@ const express = require("express");
 function createReportController(reportService) {
   const router = express.Router();
 
-  router.post("/", (req, res) => {
+  router.post("/:id/reports", (req, res) => {
     const result = reportService.saveReport(req.params.id, req.body?.status);
   
     if (result.error) {
