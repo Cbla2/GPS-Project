@@ -15,7 +15,7 @@ class ReportService {
         if (!this.cameraRepository.findById(cameraId)) {
             return { error: "Camera not found", status: 404 };
         }
-        return cameraId;
+        return { cameraId };
     }
 
     saveReport(id, status) {
