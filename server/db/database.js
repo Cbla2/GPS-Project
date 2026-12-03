@@ -32,6 +32,16 @@ db.exec(`
     )
 `);
 
+//User reports on whether a camera is still there ("present" or "removed")
+db.exec(`
+    CREATE TABLE IF NOT EXISTS camera_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    camera_id INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('present', 'removed')),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+`);
+
 const routeColumns = db.prepare("PRAGMA table_info(routes)").all().map(column => column.name);
 if (routeColumns.length > 0 && !routeColumns.includes("north")) {
     db.exec("DROP TABLE routes");
