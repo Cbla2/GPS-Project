@@ -19,7 +19,7 @@ findLatest(cameraId) {
 }
 
 //how many present + removed reports that a camera has
-countStatus(limit) {
+countByStatus(cameraId) {
   return this.db.prepare("SELECT status, COUNT(*) AS n FROM camera_reports WHERE camera_id = ? GROUP BY status").all(cameraId);
 }
 }
