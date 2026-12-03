@@ -19,15 +19,12 @@ class ReportService {
     }
 
     saveReport(id, status) {
-        const cameraId = Number(id);
-        if (!Number.isInteger(cameraId) || cameraId <= 0) {
-            return { error: "Invalid camera ID", status: 400 };
-        }
+        const check = checkCamera(id);
+        if (check.error) return check;
         if (typeof status !== "string" || !VALID_STATUSES.includes(status)) {
             return { error: 'Status must be "present" or "removed"', status: 400 };
         }
-        const check = this.checkCamera(cameraId);
-        if (check.error) return check;
+        
         const report = this.reportRepository.save(cameraId, status);
         const result = this.getReports(cameraId);
         return {
