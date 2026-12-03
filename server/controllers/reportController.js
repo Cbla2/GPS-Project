@@ -4,21 +4,21 @@ function createReportController(reportService) {
   const router = express.Router();
 
   router.post("/", (req, res) => {
-    const result = reportService.saveReport(req.body.destination);
+    const result = reportService.saveReport(req.params.id, req.body?.status);
   
     if (result.error) {
       return res.status(result.status).json({ error: result.error })
     }
-    res.json(result.report);
-    });
+    res.status(result.status).json({ report: result.report, cameraId: result.cameraId, latest: result.latest, counts: result.counts });
+  });
 
-  router.get("/recent", (req, res) => {
-    const result = reportService.getRecentReports();
+  router.get("/:id/reports", (req, res) => {
+    const result = reportService.getReports(req.params.id);
 
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
     }
-    res.json(result.reports);
+    res.json({ cameraId: result.cameraId, latest: result.latest, counts: result.counts });
   });
 
   return router;
