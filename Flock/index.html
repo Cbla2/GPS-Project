@@ -125,6 +125,26 @@
 
         let userLocation = null;
 
+		//Text for camera's latest report
+		function statusText(report) {
+			if (!report) return "No reports yet!";
+			if (report.status === "removed") return "Reported removed";
+			return "Last confirmed: " + new Date(report.createdAt.replace(" ", "T") + "Z").toLocaleDateString();
+		}
+
+		//Returns [cameraId]: {status, createdAt}
+		async function fetchLatestReports(cameras) {
+			const latest = {};
+			for (const camera of cameras) {
+				try {
+					const response = await fetch(`/api/cameras/${camera.id}/reports`);
+					if (!response.ok) continue;
+					const data = await response.json();
+					if (data.latest) latest[camera.id] = data.latest;
+				} catch (error) {} //doesn't need status
+			}
+			return latest;
+
         async function loadNearbyCameras() {
             const list = document.getElementById("nearby-list");
             if (!userLocation) {
