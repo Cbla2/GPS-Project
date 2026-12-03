@@ -29,6 +29,13 @@
                 <dd id="cam-source">OpenStreetMap</dd>
 
             </dl>
+            
+            <p id="report-status">Loading report status...</p>
+            <p id="report-counts"></p>
+            <button id="btn-present"><h3>Still here</h3></button>
+            <button id="btn-removed"><h3>Removed</h3></button>
+            <p id = "report-message" role="status"></p>
+            
             <a class="close-btn" href="./index.html">Close</a>
         </article>
 
@@ -52,6 +59,57 @@
                 .catch(() => showError("Could not load camera details"));
             }
 
+            const cameraId = new URLSearchParams(window.location.search).get("id");
+
+            function formatStatus(latest) {
+                if (!latest) return "No reports yet!";
+                if (latest.status === "removed") return "Reported removed";
+                const date = new Date(latest.createdAt.replace(" ", "T") + "Z");
+                return "Last confirmed: " + date.toLocaleString();
+            }
+
+            function showReports(data) {
+                document.getElementById("report-status").textContent = formatStatus(data.latest);
+                document.getElementById("report-counts").textContent = `${data.counts.present} still here, ${data.counts.removed} removed (${data.counts.total} total reports)`;
+            }
+
+            function loadReports() {
+                fetch(`/api/cameras/${cameraId}/reports`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        document.getElementById("report-status").textContent = data.error;
+                        return;
+                    }
+                    showReports(data);
+                })
+                .catch(() => { document.getElementById("report-status").textContent = "Could not load reports"; });
+            }
+
+            function sendReport(status) {
+                const message = document.getElementById("report-message");
+                message.textContent = "";
+                fetch(`/api/cameras/${cameraId}/reports`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ status: status })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        message.textContent = data.error;
+                        return;
+                    }
+                    showReports(data);
+                    message.textContent = "Report saved!";
+                })
+                .catch(() => { message.textContent = "Could not save report, try again"; });
+            }
+
+            document.getElementById("btn-present").addEventListener("click", () => sendReport("present"));
+            document.getElementById("btn-removed").addEventListener("click", () => sendReport("removed"));
+
+            loadReports();
             loadCamera(new URLSearchParams(window.location.search).get("id"));
     </script>
     </main>

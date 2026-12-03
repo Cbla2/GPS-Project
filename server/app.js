@@ -11,7 +11,11 @@ const createCameraController = require("./controllers/cameraController");
 const TripRepository = require("./repositories/TripRepository");
 const TripService = require("./services/TripService");
 const createTripController = require("./controllers/tripController");
-
+//Report apps
+const ReportRepository = require("./repositories/ReportRepository");
+const ReportService = require("./services/ReportService");
+const createReportController = require("./controllers/reportController");
+//Route apps
 const RouteRepository = require("./repositories/routeRepository");
 const RouteService = require("./services/RouteService");
 const createRouteController = require("./controllers/routeController");
@@ -24,6 +28,9 @@ const cameraRepository = new CameraRepository(db);
 
 const cameraService = new CameraService(cameraRepository);
 app.use("/api/cameras", createCameraController(cameraService));
+
+const reportService = new ReportService(new ReportRepository(db), cameraRepository);
+app.use("/api/cameras", createReportController(reportService));
 
 const routeService = new RouteService(new RouteRepository(db), cameraRepository);
 app.use("/api/routes", createRouteController(routeService));
