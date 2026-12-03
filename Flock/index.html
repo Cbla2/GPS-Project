@@ -21,10 +21,20 @@
         </a>
     </header>
 
+    
     <!--Camera map details-->
     <main class="map-area">
-        <div id="map" style="width: 100%; height: 100%"></div>
-        <p class="cam-count" id="camera-count" style="top: auto; bottom: 16px; z-index:1000;">Loading...</p>
+        <div class = "map-container">
+            <!--List view-->
+            <div id = "list-container">
+                <h2 id = list-header></h2>
+                <ul id = camera-list></ul>
+            </div>
+            
+            <!--Map view-->
+            <div id="map" style="width: 100%; height: 100%"></div>
+            <p class="cam-count" id="camera-count" style="top: auto; bottom: 16px; z-index:1000;">Loading...</p>
+        </div>
     </main>
 
     <section class="nearby-cameras">
@@ -55,6 +65,11 @@
 
         const areaParams = new URLSearchParams(window.location.search);
         const showingRoute = areaParams.has("north");
+
+        map.createPane("highlightPane");
+        const pane = map.getPane("highlightPane");
+        pane.style.zIndex = 610;            
+        pane.style.pointerEvents = "none"; 
 
         if (showingRoute) {
             map.fitBounds([
@@ -149,7 +164,7 @@
         document.getElementById("operator").addEventListener("change", loadNearbyCameras);
 
        let userIcon = null;
-      let firstFix = !showingRoute;
+        let firstFix = !showingRoute;
 
        function showUser(position) {
         const latlng = [position.coords.latitude, position.coords.longitude];
@@ -173,7 +188,7 @@
 
        function locationError(err) {
         console.warn("Location unavailable:", err.message);
-        userLocation = null;
+        userLocation =  [0, 0];
         document.getElementById("nearby-list").textContent = "Unable to access your location.";
        }
 
@@ -181,8 +196,220 @@
         navigator.geolocation.watchPosition(showUser, locationError);
        }
 
+
+// List view toggle
+const listButton = L.control({position: "topright"});
+
+listButton.onAdd = function () {
+    const container = L.DomUtil.create("div", "leaflet-bar");
+    const button = L.DomUtil.create("button", "", container);
+    button.type = "button";
+    button.textContent = "View List"; 
+    button.id = "list-button";
+    button.title = "View nearby cameras as list"; 
+
+    button.style.cssText =
+        "width:64px;height:32px;background:white;" +
+        "color:black;border:none;cursor:pointer;" +
+        "font-size:15px;padding:0;";
+
+    L.DomEvent.disableClickPropagation(container); 
+
+    button.addEventListener("click", ( ) =>{   
+        loadCameraList(userLocation, 5);
+        button.style.display = "none";
+        document.getElementById('list-container').style.display = "block";
+        map.invalidateSize(); 
+        
+    });
+
+    return container;
+}
+
+listButton.addTo(map);
+
+// Retrieve camera data
+function loadCameraList(userCoords, miles) {         
+
+    userCoords = { latitude: userCoords[0], longitude: userCoords[1] };
+    const bounds = getBoundsNearPoint(userCoords.latitude, userCoords.longitude, miles);
+    const params = new URLSearchParams(bounds);
+
+// 2: Fetch cameras within bounds
+fetch(`/api/cameras?${params}`)
+    .then(response => {
+        if (!response.ok) {
+            throw new Error("Camera request failed");
+        }
+        return response.json();
+    })
+    .then(data => {
+        const sortedCameras = createCameraList(data.cameras, userCoords);
+        
+        showCameraList(sortedCameras, miles);
+    })
+    .catch(error => {
+        document.getElementById("camera-list").textContent = "Couldn't load cameras";
+    });
+
+    
+}
+
+// 1: Get bounds 
+function getBoundsNearPoint(lat, lon, miles) {
+        const latOffset = miles / 69.1;
+        const lonOffset = miles / (69.1 * Math.cos(degToRad(lat))); 
+                
+        return {
+            north: lat + latOffset,
+            south: lat - latOffset,
+            east: lon + lonOffset,
+            west: lon - lonOffset
+        };
+    }
+
+// 3: Create sorted camera list
+function createCameraList(data, userCoords) {    
+        const cameraList = []; 
+        
+        data.forEach(camera => {
+            const cameraCoords = {latitude: camera.latitude, longitude: camera.longitude};
+            const distance = calculateDistance(userCoords, cameraCoords);
+            cameraList.push({camera, distance});
+        });
+
+        cameraList.sort((a, b) => a.distance - b.distance);
+
+        return cameraList; 
+        
+    }
+
+    let highlight = null; 
+
+// 4: Display camera list
+function showCameraList(data, miles) {
+        const listDisplay = document.getElementById("camera-list"); 
+        
+        listDisplay.innerHTML = "";
+        
+        let count = 0; 
+
+        
+        if (data.length != 0) {
+            for (const item of data) {
+                if (item.distance > miles) {
+                    break; 
+                }                 
+                const cameraCard = newCameraCard(item.camera, item.distance);
+
+                cameraCard.addEventListener("click", () => {
+                    const latlng = [item.camera.latitude, item.camera.longitude];
+                    if (highlight) {
+                        highlight.setLatLng(latlng);
+                    } else {
+                        highlight = L.circleMarker(latlng, {
+                            pane: "highlightPane",
+                            position: "absolute",
+                            radius: 9,
+                            weight: 3,
+                            fillColor: "none",
+                            color: "blue",
+                            interactive: false
+                        }).addTo(map);
+                    }
+                    map.setView(latlng, 15);
+                    
+
+                });
+                listDisplay.appendChild(cameraCard);
+
+                count++; 
+            }
+        }
+        cameraList = document.getElementById("camera-list");
+
+        const loadMore = document.createElement("button"); 
+        loadMore.type = "button"; 
+        loadMore.className = "load";
+        loadMore.textContent = "Look further";
+        loadMore.addEventListener("click", () => {loadCameraList(userLocation, miles + 5)}); 
+
+        cameraList.appendChild(loadMore);
+
+        const closeList = document.createElement("button");
+        closeList.type = "button";
+        closeList.textContent = "Close";
+        closeList.className = "close"; 
+
+        closeList.addEventListener("click", ( ) =>{   
+            document.getElementById("list-button").style.display = "block";
+            document.getElementById('list-container').style.display = "none";
+            map.invalidateSize(); 
+        });
+
+        cameraList.appendChild(closeList);
+
+        document.getElementById("list-header").textContent = `${count} cameras within ${miles} miles`;
+
+    }
+// 4.5 Create camera list element
+function newCameraCard(camera, distance) {
+        const cameraCard = document.createElement("button"); 
+        cameraCard.type = "button";
+        cameraCard.className = "camera-card";
+
+        toCompass = (direction) => {
+            if (!direction) return "Unknown";
+            const degrees = parseFloat(direction);
+            if (Number.isNaN(degrees)) return direction;   // already text, like "N"
+            const names = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+            const index = Math.round((((degrees % 360) + 360) % 360) / 45) % 8;
+            return `${names[index]} (${degrees}°)`;
+        }
+
+        const title = document.createElement("h2"); 
+        title.textContent = camera.manufacturer ? `${camera.manufacturer} ALPR camera` : "ALPR camera";
+        const dist = document.createElement("dd"); 
+        dist.textContent = `${distance.toFixed(2)} miles away`;
+        const operator = document.createElement("dd"); 
+        operator.textContent = camera.operator || "Unknown operator";
+        const facing = document.createElement("dd"); 
+        facing.textContent = `Facing ${toCompass(camera.direction)}`; 
+
+        cameraCard.appendChild(title);
+        cameraCard.appendChild(dist);
+        cameraCard.appendChild(operator);
+        cameraCard.appendChild(facing); 
+        
+        return cameraCard;
+    }
+
+    // These functions are code reuse from Ayushman Chaturvedi on dev.to
+    // Uses the Haversine formula to calculate difference between two (lat, lon) coordinates
+    function degToRad(deg) {
+        var rad = (deg * Math.PI)/180;
+        return rad;
+    }
+
+    function calculateDistance(startCoords, destCoords) {
+        const startingLat = degToRad(startCoords.latitude);
+        const startingLong = degToRad(startCoords.longitude);
+        const destinationLat = degToRad(destCoords.latitude);
+        const destinationLong = degToRad(destCoords.longitude);
+
+        const radius = 3958.8;
+
+        const cosine = Math.sin(startingLat) * Math.sin(destinationLat) +
+        Math.cos(startingLat) * Math.cos(destinationLat) *
+        Math.cos(startingLong - destinationLong);
+        const distance = Math.acos(Math.min(1, Math.max(-1, cosine))) * radius;
+
+    return distance;
+    }
+
 // Button to recenter the map on the user's location
-const recenterControl = L.control({ position: "topleft" });
+const recenterControl = L.control({ position: "topleft"});
+
 
 recenterControl.onAdd = function () {
     const container = L.DomUtil.create("div", "leaflet-bar");
@@ -213,6 +440,7 @@ recenterControl.onAdd = function () {
         navigator.geolocation.getCurrentPosition(
             function (position) {
                 showUser(position);
+                userLocation = [position.coords.latitude, position.coords.longitude];
 
                 map.setView([
                     position.coords.latitude,
