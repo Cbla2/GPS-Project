@@ -222,3 +222,10 @@
 .end-btn:hover {
     background-color: #a32808;
 }
+
+#list-container {
+    width: 374px;
+    overflow-y: auto; 
+    display: none;
+    flex-shrink: 0;
+}
