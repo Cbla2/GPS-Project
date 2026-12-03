@@ -4,22 +4,23 @@ class ReportRepository {
     }
 
 
-save(destination) {
-  const result = this.db.prepare("INSERT INTO trips (destination) VALUES (?)").run(destination);
+save(cameraId, status) {
+  const result = this.db.prepare("INSERT INTO camera_reports (camera_id, status) VALUES (?, ?)").run(cameraId, status);
   return this.findById(result.lastInsertRowid);
 }
 
 findById(id) {
-  return this.db.prepare("SELECT * FROM trips WHERE id = ?").get(id);
+  return this.db.prepare("SELECT * FROM camera_reports WHERE id = ?").get(id);
 }
 
-findRecent(limit) {
-  return this.db.prepare("SELECT * FROM trips ORDER BY id DESC LIMIT ?").all(limit);
+//find newest report for a camera
+findLatest(cameraId) {
+  return this.db.prepare("SELECT * FROM camera_reports WHERE camera_id = ? ORDER BY id DESC LIMIT 1").get(cameraId);
 }
 
-//System to only save x number most recent trips
-deleteOlderThan(limit) {
-  this.db.prepare("DELETE FROM trips WHERE id NOT IN (SELECT id FROM trips ORDER BY id DESC LIMIT ?)").run(limit);
+//how many present + removed reports that a camera has
+countStatus(limit) {
+  return this.db.prepare("SELECT status, COUNT(*) AS n FROM camera_reports WHERE camera_id = ? GROUP BY status").all(cameraId);
 }
 }
   
