@@ -63,9 +63,9 @@
 
             function formatStatus(latest) {
                 if (!latest) return "No reports yet!";
-                if (latest.status === "removed" return "Reported removed";
+                if (latest.status === "removed") return "Reported removed";
                 const date = new Date(latest.createdAt.replace(" ", "T") + "Z");
-                return "Last confirmed: " + data.toLocaleString();
+                return "Last confirmed: " + date.toLocaleString();
             }
 
             function showReports(data) {
@@ -106,8 +106,8 @@
                 .catch(() => { message.textContent = "Could not save report, try again"; });
             }
 
-            document.getElementByID("btn-present").addEventListener("click", () => sendReport("present"));
-            document.getElementByID("btn-removed").addEventListener("click", () => sendReport("removed"));
+            document.getElementById("btn-present").addEventListener("click", () => sendReport("present"));
+            document.getElementById("btn-removed").addEventListener("click", () => sendReport("removed"));
 
             loadReports();
             loadCamera(new URLSearchParams(window.location.search).get("id"));
