@@ -33,7 +33,7 @@ class ReportService {
                 id: report.id,
                 cameraId: report.camera_id,
                 status: report.status,
-                createdAt: report.createdAt,
+                createdAt: report.created_at,
             },
             cameraId: result.cameraId,
             latest: result.latest,
